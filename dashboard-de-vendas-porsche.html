@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><script src="https://myhub.ia.br/canvas-vendor/tailwind.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Vendas Porsche</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#0f1115; color:#e5e7eb; margin:0; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color:#9ca3af; font-size:14px; margin-bottom:20px; }
+  .filters { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap:12px; margin-bottom:20px; }
+  label { font-size:12px; color:#9ca3af; display:block; margin-bottom:4px; }
+  select { width:100%; background:#1a1d24; color:#e5e7eb; border:1px solid #2a2f3a; border-radius:8px; padding:8px; font-size:14px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin-bottom:20px; }
+  .card { background:#1a1d24; border:1px solid #2a2f3a; border-radius:12px; padding:16px; }
+  .kpi-label { font-size:12px; color:#9ca3af; text-transform:uppercase; letter-spacing:.05em; }
+  .kpi-value { font-size:24px; font-weight:700; color:#fff; margin-top:6px; }
+  .accent { color:#D52B1E; }
+  .grid { display:grid; grid-template-columns: 1fr; gap:16px; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
+  h2 { font-size:16px; margin:0 0 4px; }
+  .q { font-size:13px; color:#9ca3af; margin-bottom:14px; }
+  .row { display:grid; grid-template-columns: 120px 1fr 110px; gap:10px; align-items:center; margin-bottom:8px; font-size:13px; }
+  .bar-bg { background:#2a2f3a; border-radius:4px; height:14px; overflow:hidden; }
+  .bar { background:#D52B1E; height:100%; border-radius:4px; transition: width .3s; }
+  .val { text-align:right; color:#e5e7eb; }
+  .insight { font-size:13px; color:#d1d5db; margin-top:12px; border-top:1px solid #2a2f3a; padding-top:10px; }
+  .empty { color:#9ca3af; font-size:14px; padding:20px 0; }
+  .note { font-size:12px; color:#6b7280; margin-top:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dashboard de Vendas <span class="accent">Porsche</span></h1>
+  <div class="sub">Dados ilustrativos (100 vendas fictícias). Use os filtros para recortar.</div>
+
+  <div class="filters">
+    <div><label for="fModelo">Modelo</label><select id="fModelo"></select></div>
+    <div><label for="fEstado">Estado</label><select id="fEstado"></select></div>
+    <div><label for="fCidade">Cidade</label><select id="fCidade"></select></div>
+    <div><label for="fAno">Ano</label><select id="fAno"></select></div>
+    <div><label for="fPag">Método de pagamento</label><select id="fPag"></select></div>
+  </div>
+
+  <div class="kpis">
+    <div class="card"><div class="kpi-label">Total de vendas</div><div class="kpi-value" id="kVendas">-</div></div>
+    <div class="card"><div class="kpi-label">Receita total</div><div class="kpi-value" id="kReceita">-</div></div>
+    <div class="card"><div class="kpi-label">Ticket médio</div><div class="kpi-value" id="kTicket">-</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Qual modelo gera mais receita?</h2>
+      <div class="q">Receita somada por modelo</div>
+      <div id="q1"></div>
+      <div class="insight" id="i1"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Como as vendas evoluem por ano?</h2>
+      <div class="q">Quantidade de vendas por ano</div>
+      <div id="q2"></div>
+      <div class="insight" id="i2"></div>
+    </div>
+
+    <div class="card full">
+      <h2>3. Como o cliente costuma pagar, e quanto vale cada forma?</h2>
+      <div class="q">Participação nas vendas e ticket médio por método de pagamento</div>
+      <div id="q3"></div>
+      <div class="insight" id="i3"></div>
+    </div>
+  </div>
+
+  <div class="note">Dica: troque o array <code>data</code> no script pelas linhas da sua planilha (modelo, cidade, estado, ano, preço e pagamento).</div>
+</div>
+
+<script>
+  // ---------- Dados fictícios (gerador determinístico) ----------
+  let seed = 42;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+
+  const modelos = [
+    { nome: "911", min: 900000, max: 1300000 },
+    { nome: "Panamera", min: 700000, max: 1100000 },
+    { nome: "Taycan", min: 800000, max: 1200000 },
+    { nome: "Cayenne", min: 550000, max: 950000 },
+    { nome: "Macan", min: 400000, max: 650000 }
+  ];
+  const locais = [
+    { cidade: "São Paulo", estado: "SP" },
+    { cidade: "Rio de Janeiro", estado: "RJ" },
+    { cidade: "Belo Horizonte", estado: "MG" },
+    { cidade: "Curitiba", estado: "PR" },
+    { cidade: "Porto Alegre", estado: "RS" },
+    { cidade: "Brasília", estado: "DF" }
+  ];
+  const anos = [2020, 2021, 2022, 2023, 2024, 2025];
+  const pagamentos = ["À vista", "Financiamento", "Consórcio"];
+
+  const data = [];
+  for (let i = 0; i < 100; i++) {
+    const m = modelos[Math.floor(rnd() * modelos.length)];
+    const l = locais[Math.floor(rnd() * locais.length)];
+    const preco = Math.round((m.min + rnd() * (m.max - m.min)) / 1000) * 1000;
+    data.push({
+      modelo: m.nome,
+      cidade: l.cidade,
+      estado: l.estado,
+      ano: anos[Math.floor(rnd() * anos.length)],
+      preco,
+      pagamento: pagamentos[Math.floor(rnd() * pagamentos.length)]
+    });
+  }
+
+  // ---------- Utilidades ----------
+  const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const num = v => v.toLocaleString("pt-BR");
+
+  function preencherSelect(id, valores) {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">Todos</option>' +
+      valores.map(v => `<option value="${v}">${v}</option>`).join("");
+    sel.addEventListener("change", render);
+  }
+
+  function unicos(campo) {
+    return [...new Set(data.map(d => d[campo]))].sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+  }
+
+  function barras(alvo, linhas, formato) {
+    const el = document.getElementById(alvo);
+    if (!linhas.length) { el.innerHTML = '<div class="empty">Sem dados para esses filtros.</div>'; return; }
+    const max = Math.max(...linhas.map(l => l.valor)) || 1;
+    el.innerHTML = linhas.map(l => `
+      <div class="row">
+        <div>${l.rotulo}</div>
+        <div class="bar-bg"><div class="bar" style="width:${(l.valor / max) * 100}%"></div></div>
+        <div class="val">${formato(l.valor)}</div>
+      </div>`).join("");
+  }
+
+  // ---------- Lógica ----------
+  function filtrados() {
+    const f = {
+      modelo: document.getElementById("fModelo").value,
+      estado: document.getElementById("fEstado").value,
+      cidade: document.getElementById("fCidade").value,
+      ano: document.getElementById("fAno").value,
+      pag: document.getElementById("fPag").value
+    };
+    return data.filter(d =>
+      (!f.modelo || d.modelo === f.modelo) &&
+      (!f.estado || d.estado === f.estado) &&
+      (!f.cidade || d.cidade === f.cidade) &&
+      (!f.ano || String(d.ano) === f.ano) &&
+      (!f.pag || d.pagamento === f.pag)
+    );
+  }
+
+  function render() {
+    const dados = filtrados();
+    const totalVendas = dados.length;
+    const receita = dados.reduce((s, d) => s + d.preco, 0);
+    const ticket = totalVendas ? receita / totalVendas : 0;
+
+    document.getElementById("kVendas").textContent = num(totalVendas);
+    document.getElementById("kReceita").textContent = brl(receita);
+    document.getElementById("kTicket").textContent = brl(ticket);
+
+    // Pergunta 1: receita por modelo
+    const porModelo = unicos("modelo").map(m => ({
+      rotulo: m,
+      valor: dados.filter(d => d.modelo === m).reduce((s, d) => s + d.preco, 0)
+    })).sort((a, b) => b.valor - a.valor);
+    barras("q1", porModelo, brl);
+    document.getElementById("i1").textContent = porModelo.length && porModelo[0].valor
+      ? `Destaque: ${porModelo[0].rotulo} lidera com ${brl(porModelo[0].valor)} em receita.`
+      : "";
+
+    // Pergunta 2: vendas por ano
+    const porAno = anos.map(a => ({
+      rotulo: String(a),
+      valor: dados.filter(d => d.ano === a).length
+    }));
+    barras("q2", porAno, num);
+    const pico = porAno.reduce((p, c) => (c.valor > p.valor ? c : p), porAno[0]);
+    document.getElementById("i2").textContent = pico && pico.valor
+      ? `Pico de vendas em ${pico.rotulo} com ${num(pico.valor)} unidades.`
+      : "";
+
+    // Pergunta 3: pagamento (participação e ticket médio)
+    const porPag = pagamentos.map(p => {
+      const sub = dados.filter(d => d.pagamento === p);
+      return {
+        rotulo: p,
+        qtd: sub.length,
+        participacao: totalVendas ? sub.length / totalVendas : 0,
+        ticket: sub.length ? sub.reduce((s, d) => s + d.preco, 0) / sub.length : 0
+      };
+    });
+    const el3 = document.getElementById("q3");
+    if (!totalVendas) {
+      el3.innerHTML = '<div class="empty">Sem dados para esses filtros.</div>';
+      document.getElementById("i3").textContent = "";
+    } else {
+      el3.innerHTML = porPag.map(p => `
+        <div class="row">
+          <div>${p.rotulo}</div>
+          <div class="bar-bg"><div class="bar" style="width:${p.participacao * 100}%"></div></div>
+          <div class="val">${(p.participacao * 100).toFixed(0)}% · ${num(p.qtd)} · ${p.qtd ? brl(p.ticket) : "-"}</div>
+        </div>`).join("");
+      const top = porPag.reduce((p, c) => (c.qtd > p.qtd ? c : p), porPag[0]);
+      document.getElementById("i3").textContent =
+        `Forma mais usada: ${top.rotulo}. Os valores mostram participação, quantidade e ticket médio.`;
+    }
+  }
+
+  // ---------- Inicialização ----------
+  preencherSelect("fModelo", unicos("modelo"));
+  preencherSelect("fEstado", unicos("estado"));
+  preencherSelect("fCidade", unicos("cidade"));
+  preencherSelect("fAno", anos.map(String));
+  preencherSelect("fPag", pagamentos);
+  render();
+</script>
+</body>
+</html>
